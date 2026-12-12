@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FairTerms Admin</title>
+<meta name="claude:search" content="FairTerms admin dashboard with a light theme. Shows user counts, plan breakdown (free, pro, agency), payments, and lets the admin edit pricing, terms and conditions, privacy policy and contact text.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:light;--bg:#fff;--soft:#f4f6fb;--ink:#14183a;--mut:#667;--blue:#2447d6;--line:#e3e6f0;--ok:#0f9d58;--warn:#d98200;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{border-bottom:1px solid var(--line);background:#fff;position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:#fff;z-index:10}
+.bar{max-width:1000px;margin:auto;display:flex;align-items:center;gap:10px;padding:10px 16px}
+.logo{font-weight:800;font-size:20px;flex:1}.logo b{color:var(--blue)}
+.tag{background:var(--blue);color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px}
+main{max-width:1000px;margin:auto;padding:16px}
+h1{font-size:22px;margin:6px 0 14px}h2{font-size:16px;margin:0 0 10px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px}
+.tabs button{border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:999px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.tabs button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.stat{background:var(--soft);border:0;margin:0}.stat small{color:var(--mut);display:block}.stat b{font-size:24px}
+.btn{background:var(--blue);color:#fff;border:0;border-radius:9px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
+.btn.s{background:var(--soft);color:var(--ink)}
+input,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font:inherit;margin:4px 0 12px}
+label{font-size:13px;font-weight:600;color:var(--mut)}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mut);font-weight:600}
+.pill{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--soft)}
+.brow{display:flex;align-items:center;gap:10px;margin:8px 0}.brow span:first-child{width:110px}.brow i{display:block;height:10px;background:var(--blue);border-radius:9px;min-width:2px}
+.muted{color:var(--mut);font-size:13px}.err{color:#d93025;font-size:13px;min-height:18px}.ok{color:var(--ok);font-size:13px;margin-left:10px}
+.login{max-width:380px;margin:60px auto}
+.btn.sm{padding:6px 12px;font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="bar"><div class="logo" style="display:flex;align-items:center;gap:8px"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M4 28V8a5 5 0 0 1 5-5h12v5H10v5h10v5H10v10z" fill="#14183a"/><path d="M11 21l4 4 11-12" stroke="#2447d6" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Fair<b>Terms</b></span></div><span class="tag">Admin</span><span id="out"></span></div></header>
+<main id="app"></main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const N=n=>'₦'+Number(n||0).toLocaleString('en-NG');
+const dt=t=>new Date(t).toLocaleDateString('en-GB',{dateStyle:'medium'});
+// Placeholder admin login. Replace with real server-side admin authentication on the backend.
+const ADMIN_EMAIL='admin@fairterms.com',ADMIN_HASH='fa8bacfe73da9bb6b3ca500a727395a33538d70df08bc8a9920a0e5637d38a9d';
+const DEF={pro:5000,agency:20000,
+terms:'By using FairTerms you agree to these terms.\n\n1. FairTerms provides tools for creative professionals and clients to document agreements, track payments and manage project changes.\n2. FairTerms is not a party to any agreement between a creative professional and a client, and does not hold client funds.\n3. You are responsible for the accuracy of the information you enter and for keeping your login details secure.\n4. Paid plans renew automatically each month until cancelled. Free trials convert to a paid plan when the trial ends unless cancelled first.\n5. We may suspend accounts that abuse the platform.\n6. We may update these terms from time to time.',
+privacy:'We collect the details you give us (name, email, profile photo, project and payment records) to run FairTerms.\n\nWe use this information to provide the service, send notifications and keep project records. Card payments are handled by our payment provider and we do not store full card numbers.\n\nWe do not sell your personal information. You can ask us to correct or delete your data by contacting us.',
+contact:'Email: support@fairterms.com'};
+let tab='overview',S;
+const load=()=>{try{return Object.assign({users:[],projects:[],payments:[],settings:{}},JSON.parse(localStorage.getItem('ft')))}catch(e){return{users:[],projects:[],payments:[],settings:{}}}};
+const cfg=()=>Object.assign({},DEF,S.settings||{});
+function saveSettings(patch){try{const cur=load();cur.settings=Object.assign({},cur.settings||{},patch);localStorage.setItem('ft',JSON.stringify(cur))}catch(e){}}
+async function hs(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return ''}}
+const isIn=()=>{try{return sessionStorage.getItem('ftadmin')==='1'}catch(e){return false}};
+const st=u=>u.plan==='pro'&&u.pstat==='trial'&&Date.now()>u.trialEnds?'active':u.pstat;
+function render(){
+ S=load();
+ if(!isIn()){$('#out').innerHTML='';$('#app').innerHTML=`<div class="card login"><h2>Admin sign in</h2><label>Email</label><input id="le" type="email" autocomplete="username"><label>Password</label><input id="lp" type="password" autocomplete="current-password"><div class="err" id="le2"></div><button class="btn" style="width:100%" onclick="login()">Sign in</button></div>`;return}
+ $('#out').innerHTML='<button class="btn s" onclick="logout()">Log out</button>';
+ $('#app').innerHTML=`<div class="tabs">${[['overview','Overview'],['users','Users'],['payments','Payments'],['pricing','Pricing'],['pics','Home pictures'],['legal','Legal pages']].map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';render()">${l}</button>`).join('')}</div>`+V[tab]();
+}
+async function login(){const e=$('#le').value.trim().toLowerCase(),h=await hs($('#lp').value);if(e===ADMIN_EMAIL&&h===ADMIN_HASH){try{sessionStorage.setItem('ftadmin','1')}catch(x){}render()}else $('#le2').textContent='Incorrect email or password.'}
+function logout(){try{sessionStorage.removeItem('ftadmin')}catch(e){}render()}
+const planOf=u=>u.plan==='pro'?(st(u)==='trial'?'Pro (trial)':'Pro'):u.plan==='agency'?'Agency':u.plan==='free'?'Free':'None';
+const V={
+overview(){const us=S.users,n=f=>us.filter(f).length,pays=S.payments||[],rev=pays.reduce((a,p)=>a+(p.amount||0),0);
+ const rows=[['Free',n(u=>u.plan==='free')],['Pro',n(u=>u.plan==='pro'&&st(u)!=='trial')],['Pro trial',n(u=>u.plan==='pro'&&st(u)==='trial')],['Agency',n(u=>u.plan==='agency')],['No plan',n(u=>!u.plan)]],mx=Math.max(1,...rows.map(r=>r[1]));
+ return `<h1>Overview</h1><div class="grid"><div class="card stat"><small>Total users</small><b>${us.length}</b></div><div class="card stat"><small>Creatives</small><b>${n(u=>u.role==='creative')}</b></div><div class="card stat"><small>Clients</small><b>${n(u=>u.role==='client')}</b></div><div class="card stat"><small>Projects</small><b>${S.projects.length}</b></div><div class="card stat"><small>Payments recorded</small><b>${pays.filter(p=>p.amount>0).length}</b></div><div class="card stat"><small>Total revenue</small><b>${N(rev)}</b></div></div>
+ <div class="card"><h2>Users by plan</h2>${rows.map(([l,c])=>`<div class="brow"><span>${l}</span><i style="width:${c/mx*60}%"></i><b>${c}</b></div>`).join('')}</div>
+ <div class="card"><h2>Recent payments</h2>${payTable(pays.slice(-5).reverse())}</div>`},
+users(){return `<h1>Users</h1><div class="card wrap"><table><tr><th>Name</th><th>Email</th><th>Role</th><th>Plan</th></tr>${S.users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${u.role==='creative'?'Creative':'Client'}</td><td><span class="pill">${planOf(u)}</span></td></tr>`).join('')||'<tr><td colspan="4" class="muted">No users yet.</td></tr>'}</table></div>`},
+payments(){const p=(S.payments||[]).slice().reverse();return `<h1>Payments</h1><div class="card wrap">${payTable(p)}</div>`},
+pricing(){const c=cfg();return `<h1>Pricing</h1><div class="card"><label>Pro plan (₦ per month)</label><input id="pp" type="number" min="0" value="${c.pro}"><label>Agency plan (₦ per month)</label><input id="pa" type="number" min="0" value="${c.agency}"><p class="muted">Free trial: 7 days on the Pro plan. The card is charged automatically on day 8.<br>Team logins: Pro up to 3 people, Agency up to 10 people.</p><button class="btn" onclick="savePrice()">Save prices</button><span class="ok" id="ok1"></span></div>`},
+pics(){const p=cfg().pics||{};return `<h1>Home pictures</h1><p class="muted">Pictures shown in the “Built for creatives” section of the home page.</p><div class="grid">${TILES.map(([k,l])=>`<div class="card" style="margin:0"><div style="aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--mut)">${p[k]?`<img src="${p[k]}" alt="" style="width:100%;height:100%;object-fit:cover">`:'No picture'}</div><p><b>${l}</b></p><input type="file" id="f-${k}" accept="image/*" style="display:none" onchange="picUp('${k}',this)"><button class="btn sm" onclick="$('#f-${k}').click()">${p[k]?'Replace':'Upload'}</button>${p[k]?` <button class="btn s sm" onclick="picRm('${k}')">Remove</button>`:''}</div>`).join('')}</div>`},
+legal(){const c=cfg();return `<h1>Legal pages</h1><div class="card"><label>Terms and Conditions</label><textarea id="lt" rows="9">${esc(c.terms)}</textarea><label>Privacy Policy</label><textarea id="lv" rows="7">${esc(c.privacy)}</textarea><label>Contact</label><textarea id="lc" rows="3">${esc(c.contact)}</textarea><button class="btn" onclick="saveLegal()">Save pages</button><span class="ok" id="ok2"></span></div>`}
+};
+function payTable(p){return `<div class="wrap"><table><tr><th>Date</th><th>User</th><th>Plan</th><th>Type</th><th>Amount</th></tr>${p.map(x=>`<tr><td>${dt(x.at)}</td><td>${esc(x.email)}</td><td>${esc(x.plan)}</td><td>${esc(x.type)}</td><td>${N(x.amount)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No payments yet.</td></tr>'}</table></div>`}
+function savePrice(){const a=+$('#pp').value,b=+$('#pa').value;if(!(a>=0)||!(b>=0))return;saveSettings({pro:a,agency:b});$('#ok1').textContent='Saved'}
+const TILES=[['photographers','Photographers'],['videographers','Videographers'],['designers','Designers'],['web-developers','Web developers'],['copywriters','Copywriters'],['music-producers','Music producers']];
+function picUp(k,inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=480;c.height=360;const x=c.getContext('2d'),s=Math.max(480/im.width,360/im.height),w=im.width*s,h=im.height*s;x.drawImage(im,(480-w)/2,(360-h)/2,w,h);const p=Object.assign({},cfg().pics||{});p[k]=c.toDataURL('image/jpeg',.8);saveSettings({pics:p});render()};im.src=r.result};r.readAsDataURL(f)}
+function picRm(k){const p=Object.assign({},cfg().pics||{});delete p[k];saveSettings({pics:p});render()}
+function saveLegal(){saveSettings({terms:$('#lt').value,privacy:$('#lv').value,contact:$('#lc').value});$('#ok2').textContent='Saved'}
+render();
+</script>
+</body>
+</html>
